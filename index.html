@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Zakupy</title>
+<meta name="theme-color" content="#e8432e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Zakupy">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:#f4f1ec;--pap:#fff;--ink:#1c1a18;--mut:#77706a;--line:#ebe6df;--red:#e8432e;--grn:#2f7d3a;--gold:#d99a00}
+@media (prefers-color-scheme:dark){:root{--bg:#151312;--pap:#211e1c;--ink:#f2eee8;--mut:#a39b93;--line:#34302c;--grn:#6cc27a;--gold:#f2c14e}}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+[hidden]{display:none!important}
+.wrap{max-width:620px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 18px) 14px calc(env(safe-area-inset-bottom) + 100px)}
+.sheet{background:var(--pap);border-radius:16px;box-shadow:0 18px 40px -24px rgb(0 0 0/.35);padding:24px clamp(16px,4vw,30px) 22px}
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:18px}
+h1{margin:0;font-size:clamp(34px,8vw,46px);line-height:1.05;font-weight:800;letter-spacing:-.02em}
+h3{margin:22px 0 4px;font-size:13px;color:var(--red);font-weight:800}
+.stat{color:var(--mut);font-size:14px;text-align:right;white-space:nowrap}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--mut);margin-right:6px;vertical-align:1px}
+.dot.on{background:var(--grn)}
+.add{display:grid;grid-template-columns:minmax(0,1fr) 72px 52px 52px;gap:8px}
+.add.nomic{grid-template-columns:minmax(0,1fr) 84px 52px}
+input,textarea{height:52px;border:2px solid var(--line);border-radius:12px;background:var(--bg);padding:0 14px;font-size:17px;width:100%}
+textarea{height:200px;padding:12px 14px;resize:vertical;line-height:1.45}
+input:focus,textarea:focus{border-color:var(--red);outline:none}
+.btn{border:0;border-radius:12px;background:var(--red);color:#fff;font-weight:600;min-height:52px;padding:0 16px}
+.add .btn{font-size:28px;line-height:1;padding:0}
+.mic{background:var(--ink);color:var(--pap);display:grid;place-items:center}
+.mic svg{width:22px;height:22px}
+.mic.on{background:var(--red);animation:pulse 1s infinite alternate}
+@keyframes pulse{to{transform:scale(1.06)}}
+.big{width:100%;margin-top:10px;font-size:17px}
+.ghost{background:transparent;color:var(--red);border:2px solid var(--red)}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:12px 0 4px;scrollbar-width:none}
+.chips button{flex:none;border:1px solid var(--line);background:transparent;border-radius:99px;padding:6px 12px;font-size:14px;min-height:36px}
+.chips .fav{border-color:var(--gold)}
+ul{list-style:none;margin:0;padding:0}
+li.it{display:flex;align-items:center;gap:12px;border-bottom:1px dashed var(--line);min-height:60px;padding:6px 0}
+.ck{flex:none;width:30px;height:30px;border-radius:9px;border:2.5px solid var(--ink);background:transparent;display:grid;place-items:center;padding:0}
+.done .ck{background:var(--grn);border-color:var(--grn)}
+.ck svg{width:18px;height:18px;opacity:0}.done .ck svg{opacity:1}
+.tx{flex:1;cursor:pointer;padding:4px 0}
+.nm{font-size:18px;font-weight:600;overflow-wrap:anywhere}
+.done .nm{text-decoration:line-through;text-decoration-color:var(--red);text-decoration-thickness:2px;color:var(--mut);font-weight:400}
+.note{font-size:14px;color:var(--ink);font-style:italic;overflow-wrap:anywhere}
+.done .note{color:var(--mut)}
+.meta{font-size:13px;color:var(--mut)}
+.q{flex:none;font-weight:800;color:var(--red);white-space:nowrap;font-size:15px}
+.done .q{color:var(--mut)}
+.ed{flex:none;width:44px;height:44px;border:0;background:transparent;color:var(--mut);border-radius:10px;display:grid;place-items:center}
+.ed svg{width:20px;height:20px}
+.empty{text-align:center;color:var(--mut);padding:36px 10px 26px}
+.empty b{display:block;color:var(--ink);font-size:19px;margin-bottom:4px}
+.bh{display:flex;justify-content:space-between;align-items:center;margin-top:22px;gap:10px}
+.bh h2{margin:0;font-size:15px;color:var(--mut);font-weight:600}
+.pill{border:1.5px solid var(--red);color:var(--red);background:transparent;border-radius:99px;padding:8px 14px;font-size:14px;font-weight:600;min-height:40px}
+.p{color:var(--mut);margin:6px 0 0}
+.or{text-align:center;color:var(--mut);margin:18px 0 8px}
+.lbl{display:block;font-weight:600;margin:16px 0 6px}
+.code{font-size:28px;font-weight:800;letter-spacing:.08em;text-align:center;background:var(--bg);border-radius:12px;padding:14px;user-select:all}
+.card{border:1.5px solid var(--line);border-radius:14px;padding:14px 16px;margin-top:10px;display:flex;align-items:center;gap:12px}
+.card .tx{cursor:default}
+.card b{font-size:17px;overflow-wrap:anywhere}
+.row{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px dashed var(--line);cursor:pointer}
+.row input{width:24px;height:24px;flex:none;accent-color:var(--grn)}
+.row.off .nm{color:var(--mut);text-decoration:line-through}
+.cats{display:flex;flex-wrap:wrap;gap:6px}
+.cats button{border:1.5px solid var(--line);background:transparent;border-radius:99px;padding:6px 12px;font-size:14px;min-height:38px}
+.cats button.sel{border-color:var(--red);background:var(--red);color:#fff}
+.star{border:1.5px solid var(--line);background:transparent;border-radius:12px;min-height:48px;width:100%;margin-top:16px;font-weight:600}
+.star.on{border-color:var(--gold);color:var(--gold)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px}
+.two .btn{margin:0}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--pap);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav button{flex:1;max-width:210px;border:0;background:none;min-height:60px;font-size:14px;font-weight:600;color:var(--mut);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+nav button svg{width:24px;height:24px}
+nav button.on{color:var(--red)}
+.ov{position:fixed;inset:0;background:rgb(0 0 0/.4);z-index:10;display:flex;align-items:flex-end;justify-content:center}
+.pane{background:var(--pap);width:100%;max-width:620px;border-radius:20px 20px 0 0;padding:20px clamp(16px,4vw,30px) calc(env(safe-area-inset-bottom) + 20px);max-height:92vh;overflow:auto;animation:up .2s ease}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+.pane h2{margin:0 0 6px;font-size:24px}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 76px);transform:translate(-50%,200%);background:var(--ink);color:var(--pap);border-radius:12px;padding:10px 10px 10px 16px;display:flex;gap:12px;align-items:center;transition:transform .25s,opacity .25s;opacity:0;pointer-events:none;max-width:calc(100% - 28px);z-index:20}
+.toast.on{transform:translate(-50%,0);opacity:1;pointer-events:auto}
+.toast button{border:0;background:var(--red);color:#fff;border-radius:8px;padding:8px 12px;font-weight:600}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap"><div class="sheet">
+
+<section id="v-setup" hidden>
+  <h1>Zakupy</h1>
+  <p class="p">Wspólna lista zakupów dla dwóch osób.</p>
+  <label class="lbl" for="myname">Jak masz na imię?</label>
+  <input id="myname" maxlength="30" placeholder="np. Kuba">
+  <button class="btn big" id="create">Utwórz nową listę</button>
+  <p class="or">albo dołącz do listy partnera</p>
+  <input id="joincode" maxlength="14" placeholder="Wpisz kod listy" autocapitalize="characters" autocomplete="off">
+  <button class="btn big ghost" id="join">Dołącz</button>
+</section>
+
+<section id="v-list" hidden>
+  <header><h1>Zakupy</h1><div class="stat"><span class="dot" id="dot"></span><span id="st">Łączenie…</span></div></header>
+  <form class="add" id="f" autocomplete="off">
+    <input id="nm" placeholder="Co kupić?" aria-label="Produkt" maxlength="80" list="hist" required>
+    <input id="qt" placeholder="Ile" aria-label="Ilość" maxlength="20">
+    <button type="button" class="btn mic" id="mic" aria-label="Dodaj głosem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+    <button class="btn" aria-label="Dodaj">+</button>
+  </form>
+  <datalist id="hist"></datalist>
+  <div class="chips" id="chips"></div>
+  <div id="todo"></div>
+  <div id="emp" class="empty"></div>
+  <div class="bh" id="bh" hidden><h2 id="bc">Kupione</h2><button class="pill" id="clr">Wyczyść kupione</button></div>
+  <ul id="bought"></ul>
+</section>
+
+<section id="v-rec" hidden>
+  <header><h1>Przepisy</h1></header>
+  <p class="p">Wklej składniki z dowolnego przepisu: zaznaczysz, czego brakuje, i trafi to na listę.</p>
+  <button class="btn big" id="r-new">Nowy przepis</button>
+  <div id="r-list"></div>
+</section>
+
+<section id="v-set" hidden>
+  <header><h1>Ustawienia</h1></header>
+  <label class="lbl" for="s-name">Twoje imię</label>
+  <input id="s-name" maxlength="30">
+  <label class="lbl">Kod listy dla partnera</label>
+  <div class="code" id="codetxt"></div>
+  <p class="p" id="s-ppl"></p>
+  <button class="btn big ghost" id="copy">Kopiuj kod</button>
+  <label class="lbl">Powiadomienia</label>
+  <p class="p" id="n-st">Dostaniesz powiadomienie, gdy druga osoba coś doda.</p>
+  <button class="btn big" id="n-btn">Włącz powiadomienia</button>
+  <button class="btn big ghost" id="leave" style="margin-top:28px">Przełącz na inną listę</button>
+</section>
+
+</div></div>
+
+<nav id="nav" hidden>
+  <button data-v="list" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11M4 6l.5.5L5.5 5M4 12h.01M4 18h.01"/></svg>Lista</button>
+  <button data-v="rec"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5zM19 19v3H6"/><path d="M9 8h6M9 12h4"/></svg>Przepisy</button>
+  <button data-v="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 14H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 3V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 21 10h.1a2 2 0 1 1 0 4z"/></svg>Ustawienia</button>
+</nav>
+
+<!-- Edycja produktu -->
+<div class="ov" id="o-edit" hidden><div class="pane">
+  <h2>Edytuj produkt</h2>
+  <label class="lbl" for="e-name">Nazwa</label><input id="e-name" maxlength="80">
+  <label class="lbl" for="e-qty">Ilość</label><input id="e-qty" maxlength="20" placeholder="np. 2 l">
+  <label class="lbl" for="e-note">Notatka</label><input id="e-note" maxlength="140" placeholder="np. bez laktozy, marka X">
+  <label class="lbl">Dział sklepu</label><div class="cats" id="e-cats"></div>
+  <button class="star" id="e-fav">☆ Dodaj do ulubionych</button>
+  <div class="two"><button class="btn ghost" id="e-del">Usuń</button><button class="btn" id="e-save">Zapisz</button></div>
+</div></div>
+
+<!-- Nowy przepis -->
+<div class="ov" id="o-rnew" hidden><div class="pane">
+  <h2>Nowy przepis</h2>
+  <label class="lbl" for="r-title">Nazwa (żeby go zapisać)</label><input id="r-title" maxlength="60" placeholder="np. Spaghetti bolognese">
+  <label class="lbl" for="r-text">Składniki — każdy w osobnej linii</label>
+  <textarea id="r-text" placeholder="500 g makaronu spaghetti&#10;400 g mięsa mielonego&#10;1 cebula&#10;2 ząbki czosnku&#10;1 puszka pomidorów"></textarea>
+  <div class="two"><button class="btn ghost" data-close>Anuluj</button><button class="btn" id="r-next">Dalej</button></div>
+</div></div>
+
+<!-- Wybór składników -->
+<div class="ov" id="o-rprev" hidden><div class="pane">
+  <h2 id="rp-title">Czego brakuje?</h2>
+  <p class="p">Odznacz to, co masz w domu.</p>
+  <div id="rp-list"></div>
+  <div class="two"><button class="btn ghost" data-close>Anuluj</button><button class="btn" id="rp-add">Dodaj</button></div>
+</div></div>
+
+<div class="toast" id="toast" role="status"><span id="tmsg"></span><button id="undo">Cofnij</button></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
