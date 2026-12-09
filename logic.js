@@ -56,11 +56,32 @@ export const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 const NUM = { jeden: 1, jedna: 1, jedno: 1, dwa: 2, dwie: 2, trzy: 3, cztery: 4, piec: 5, 'pięć': 5, szesc: 6, 'sześć': 6, siedem: 7, osiem: 8, dziewiec: 9, 'dziewięć': 9, dziesiec: 10, 'dziesięć': 10, pol: 0.5, 'pół': 0.5 };
 const UNIT = { kilo: 'kg', kilogram: 'kg', kilogramy: 'kg', kilogramow: 'kg', 'kilogramów': 'kg', kg: 'kg', deko: 'dag', dag: 'dag', gram: 'g', gramy: 'g', gramow: 'g', 'gramów': 'g', g: 'g', litr: 'l', litry: 'l', litrow: 'l', 'litrów': 'l', l: 'l', opakowanie: 'op.', opakowania: 'op.', paczka: 'op.', paczki: 'op.', paczek: 'op.', sztuki: 'szt.', sztuk: 'szt.', sztuka: 'szt.', butelki: 'but.', butelka: 'but.', butelek: 'but.' };
 
+// Mowa zwykle przychodzi bez przecinków: "dwa kilo kurczaka mleko płatki owsiane".
+// Nowy produkt zaczyna się od liczby albo od znanego słowa-produktu, chyba że to przymiotnik ("owsiane", "toaletowy").
+const ADJ = /(ow[yaei]|owych|owej|owego|sk[iaie]|skie|ck[iaie]|ckie|ian[yae]|ion[yae]|lon[yae]|zon[yae]|ty|ta|te)$/;
+const isNum = w => /^\d+([.,]\d+)?$/.test(w) || norm(w) in NUM_N;
+const NUM_N = {};
+function splitWords(part) {
+  const w = part.split(/\s+/), out = [];
+  let cur = [], hasNoun = false;
+  for (const word of w) {
+    const n = norm(word);
+    const num = isNum(word);
+    const product = !num && !(n in UNIT_N) && categorize(word) !== 'other' && !ADJ.test(n);
+    if (cur.length && ((num && hasNoun) || (product && hasNoun))) { out.push(cur.join(' ')); cur = []; hasNoun = false; }
+    cur.push(word);
+    if (!num && !(n in UNIT_N)) hasNoun = true;
+  }
+  if (cur.length) out.push(cur.join(' '));
+  return out;
+}
+const UNIT_N = {};
 // "dwa litry mleka, chleb i 10 jajek" -> [{name:'Mleka',qty:'2 l'}, {name:'Chleb'}, {name:'Jajek', qty:'10'}]
 export function parseSpeech(text) {
   return String(text || '')
     .replace(/\s+(i|oraz|a także|a takze|plus)\s+/gi, ',')
     .split(/[,;.]+/).map(s => s.trim()).filter(Boolean)
+    .flatMap(splitWords)
     .map(part => {
       const w = part.split(/\s+/);
       let qty = '';
@@ -97,3 +118,6 @@ export function parseRecipe(text) {
       return rest ? { name: cap(rest), qty, note } : null;
     }).filter(Boolean);
 }
+
+for (const k of Object.keys(NUM)) NUM_N[norm(k)] = 1;
+for (const k of Object.keys(UNIT)) UNIT_N[norm(k)] = 1;
