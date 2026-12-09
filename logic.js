@@ -61,6 +61,8 @@ const UNIT = { kilo: 'kg', kilogram: 'kg', kilogramy: 'kg', kilogramow: 'kg', 'k
 const ADJ = /(ow[yaei]|owych|owej|owego|sk[iaie]|skie|ck[iaie]|ckie|ian[yae]|ion[yae]|lon[yae]|zon[yae]|ty|ta|te)$/;
 const isNum = w => /^\d+([.,]\d+)?$/.test(w) || norm(w) in NUM_N;
 const NUM_N = {};
+// Po przyimku nazwa trwa dalej: "pierś z kurczaka", "mleko bez laktozy", "sos do spaghetti".
+const PREP = new Set(['z', 'ze', 'bez', 'do', 'na', 'w', 'we', 'od', 'dla', 'po', 'o', 'i']);
 function splitWords(part) {
   const w = part.split(/\s+/), out = [];
   let cur = [], hasNoun = false;
@@ -68,7 +70,8 @@ function splitWords(part) {
     const n = norm(word);
     const num = isNum(word);
     const product = !num && !(n in UNIT_N) && categorize(word) !== 'other' && !ADJ.test(n);
-    if (cur.length && ((num && hasNoun) || (product && hasNoun))) { out.push(cur.join(' ')); cur = []; hasNoun = false; }
+    const afterPrep = cur.length && PREP.has(norm(cur[cur.length - 1]));
+    if (cur.length && !afterPrep && ((num && hasNoun) || (product && hasNoun))) { out.push(cur.join(' ')); cur = []; hasNoun = false; }
     cur.push(word);
     if (!num && !(n in UNIT_N)) hasNoun = true;
   }
