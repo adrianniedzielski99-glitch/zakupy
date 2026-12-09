@@ -58,6 +58,12 @@ li.swr{background:#2f7d3a}li.swr::before{opacity:1}li.swl{background:var(--red)}
 .shopbtn{width:100%;margin:12px 0 0;min-height:46px;border-radius:12px;border:2px dashed var(--line);background:transparent;font-weight:600}
 .shopbtn.on{border:2px solid #2f7d3a;background:#2f7d3a;color:#fff}
 .hint{font-size:13px;color:var(--mut);text-align:center;margin:12px 0 0}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin:0 0 14px;scrollbar-width:none}
+.tabs button{flex:none;border:1.5px solid var(--line);background:transparent;border-radius:10px;padding:0 14px;font-weight:600;min-height:42px;white-space:nowrap}
+.tabs button.on{background:var(--ink);color:var(--pap);border-color:var(--ink)}
+.tabs .n{font-weight:400;opacity:.7;margin-left:6px}
+.tabs .new{border-style:dashed;color:var(--mut)}
+.two [hidden]+.btn{grid-column:1/-1}
 .ck{flex:none;width:30px;height:30px;border-radius:9px;border:2.5px solid var(--ink);background:transparent;display:grid;place-items:center;padding:0}
 .done .ck{background:var(--grn);border-color:var(--grn)}
 .ck svg{width:18px;height:18px;opacity:0}.done .ck svg{opacity:1}
@@ -124,6 +130,7 @@ nav button.on{color:var(--red)}
 <section id="v-list" hidden>
   <header><h1>Zakupy</h1><div class="stat"><span class="dot" id="dot"></span><span id="st">Łączenie…</span></div></header>
   <div class="shop" id="shopban" role="status" hidden></div>
+  <div class="tabs" id="tabs"></div>
   <form class="add" id="f" autocomplete="off">
     <input id="nm" placeholder="Co kupić?" aria-label="Produkt" maxlength="80" list="hist" required>
     <input id="qt" placeholder="Ile" aria-label="Ilość" maxlength="20">
@@ -176,8 +183,17 @@ nav button.on{color:var(--red)}
   <label class="lbl" for="e-qty">Ilość</label><input id="e-qty" maxlength="20" placeholder="np. 2 l">
   <label class="lbl" for="e-note">Notatka</label><input id="e-note" maxlength="140" placeholder="np. bez laktozy, marka X">
   <label class="lbl">Dział sklepu</label><div class="cats" id="e-cats"></div>
+  <div id="e-lwrap"><label class="lbl">Lista</label><div class="cats" id="e-lists"></div></div>
   <button class="star" id="e-fav">☆ Dodaj do ulubionych</button>
   <div class="two"><button class="btn ghost" id="e-del">Usuń</button><button class="btn" id="e-save">Zapisz</button></div>
+</div></div>
+
+<!-- Lista -->
+<div class="ov" id="o-list" hidden><div class="pane">
+  <h2 id="lp-title">Nowa lista</h2>
+  <label class="lbl" for="lp-name">Nazwa</label><input id="lp-name" maxlength="30" placeholder="np. Rossmann">
+  <div class="cats" id="lp-sug" style="margin-top:10px"></div>
+  <div class="two"><button class="btn ghost" id="lp-del">Usuń listę</button><button class="btn" id="lp-save">Zapisz</button></div>
 </div></div>
 
 <!-- Nowy przepis -->

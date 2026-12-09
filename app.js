@@ -20,6 +20,8 @@ const db = initializeFirestore(fb, { localCache: persistentLocalCache() });
 let list = ls.get('listId'), me = ls.get('myName') || '', dev = ls.get('dev');
 if (!dev) { dev = rand(12); ls.set('dev', dev); }
 let items = [], hist = {}, recipes = [], members = {}, unsubs = [], lastDel = null, tt = null, editing = null, preview = null;
+let subs = [], cur = 'main';
+const inCur = i => (i.lst || 'main') === cur;
 $('myname').value = me;
 
 function rand(n) { const a = new Uint32Array(n); crypto.getRandomValues(a); return [...a].map(x => ABC[x % ABC.length]).join(''); }
@@ -53,8 +55,9 @@ function row(it) {
   <button class="ed" data-e aria-label="Edytuj">${PEN}</button></div></li>`;
 }
 function render() {
-  const todo = items.filter(i => !i.done).sort((a, b) => catOrder(a.cat) - catOrder(b.cat) || b.at - a.at);
-  const got = items.filter(i => i.done).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
+  const mine = items.filter(inCur);
+  const todo = mine.filter(i => !i.done).sort((a, b) => catOrder(a.cat) - catOrder(b.cat) || b.at - a.at);
+  const got = mine.filter(i => i.done).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
   let html = '', last = null;
   for (const it of todo) { if (it.cat !== last) { html += (last !== null ? '</ul>' : '') + `<h3>${esc(catName(it.cat))}</h3><ul>`; last = it.cat; } html += row(it); }
   $('todo').innerHTML = html + (todo.length ? '</ul>' : '');
@@ -65,8 +68,53 @@ function render() {
   const ppl = Object.values(members).map(m => m.name).filter(Boolean);
   $('st').textContent = `${todo.length} do kupienia` + (ppl.length > 1 ? ' · ' + ppl.join(' i ') : '');
   $('hint').hidden = !todo.length || !!ls.get('swiped');
-  renderChips(); renderShop();
+  renderChips(); renderShop(); renderTabs();
 }
+
+/* ---------- kilka list ---------- */
+const allLists = () => {
+  const main = subs.find(s => s.id === 'main');
+  return [{ id: 'main', name: (main && main.name) || 'Zakupy' }, ...subs.filter(s => s.id !== 'main').sort((a, b) => (a.at || 0) - (b.at || 0))];
+};
+const curName = () => (allLists().find(l => l.id === cur) || { name: 'Zakupy' }).name;
+function setCur(id) { cur = id; ls.set('cur:' + list, id); render(); }
+function renderTabs() {
+  const counts = {};
+  for (const i of items) if (!i.done) { const k = i.lst || 'main'; counts[k] = (counts[k] || 0) + 1; }
+  $('tabs').innerHTML = allLists().map(l => `<button data-l="${esc(l.id)}" class="${l.id === cur ? 'on' : ''}">${esc(l.name)}${counts[l.id] ? `<span class="n">${counts[l.id]}</span>` : ''}</button>`).join('') + '<button class="new" data-new>+ Lista</button>';
+}
+let editingList = null;
+const LSUG = ['Spożywcze', 'Rossmann', 'Na imprezę', 'Apteka', 'Budowlany', 'Na prezent'];
+function openList(id) {
+  editingList = id;
+  const l = allLists().find(x => x.id === id);
+  $('lp-title').textContent = id ? 'Edytuj listę' : 'Nowa lista';
+  $('lp-name').value = l ? l.name : '';
+  $('lp-sug').hidden = !!id;
+  $('lp-sug').innerHTML = LSUG.filter(n => !allLists().some(x => x.name === n)).map(n => `<button data-n="${esc(n)}">${esc(n)}</button>`).join('');
+  $('lp-del').hidden = !id || id === 'main'; $('lp-del').textContent = 'Usuń listę'; $('lp-del').dataset.sure = '';
+  openOv('o-list');
+}
+$('tabs').onclick = e => {
+  if (e.target.closest('[data-new]')) return openList(null);
+  const b = e.target.closest('[data-l]'); if (!b) return;
+  if (b.dataset.l === cur) openList(cur); else setCur(b.dataset.l);
+};
+$('lp-sug').onclick = e => { const b = e.target.closest('[data-n]'); if (b) $('lp-name').value = b.dataset.n; };
+$('lp-save').onclick = async () => {
+  const name = cap($('lp-name').value.trim()).slice(0, 30); if (!name) { $('lp-name').focus(); return; }
+  const id = editingList || rand(8);
+  closeOv();
+  if (!editingList) { subs = [...subs, { id, name, at: Date.now() }]; setCur(id); }
+  try { await setDoc(doc(C('sublists'), id), editingList ? { name } : { name, at: Date.now(), by: me }, { merge: true }); } catch (e) { fail(); }
+};
+$('lp-del').onclick = async () => {
+  const b = $('lp-del'), id = editingList;
+  const its = items.filter(i => (i.lst || 'main') === id);
+  if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = its.length ? `Na pewno? (${its.length} prod.)` : 'Na pewno?'; return; }
+  closeOv(); setCur('main');
+  try { const w = writeBatch(db); for (const i of its) w.delete(doc(C('items'), i.id)); w.delete(doc(C('sublists'), id)); await w.commit(); flash('Usunięto listę'); } catch (e) { fail(); }
+};
 
 /* ---------- jestem w sklepie ---------- */
 const SHOP_MS = 2 * 3600e3; // po 2 godzinach status sam wygasa
@@ -89,7 +137,7 @@ $('shopbtn').onclick = async () => {
   } catch (e) { fail(); }
 };
 function renderChips() {
-  const onList = new Set(items.filter(i => !i.done).map(i => hkey(i.name)));
+  const onList = new Set(items.filter(i => !i.done && inCur(i)).map(i => hkey(i.name)));
   const h = Object.entries(hist).filter(([k]) => !onList.has(k));
   const fav = h.filter(([, v]) => v.fav).sort((a, b) => (b[1].count || 0) - (a[1].count || 0));
   const freq = h.filter(([, v]) => !v.fav).sort((a, b) => (b[1].count || 0) - (a[1].count || 0) || (b[1].last || 0) - (a[1].last || 0)).slice(0, 12);
@@ -105,14 +153,14 @@ async function addMany(arr) {
   for (let { name, qty = '', note = '' } of arr) {
     name = cap(String(name).trim()).slice(0, 80); if (!name) continue;
     const k = hkey(name);
-    if (items.some(i => !i.done && hkey(i.name) === k) || added.some(a => hkey(a) === k)) { skipped++; continue; }
+    if (items.some(i => !i.done && inCur(i) && hkey(i.name) === k) || added.some(a => hkey(a) === k)) { skipped++; continue; }
     const cat = hist[k]?.cat || categorize(name);
     const id = rand(10) + Date.now().toString(36);
-    b.set(doc(C('items'), id), { name, qty: String(qty).slice(0, 20), note: String(note).slice(0, 140), cat, done: false, by: me, at: Date.now(), dev });
+    b.set(doc(C('items'), id), { name, qty: String(qty).slice(0, 20), note: String(note).slice(0, 140), cat, done: false, by: me, at: Date.now(), dev, lst: cur });
     b.set(doc(C('history'), k), { name, cat, count: increment(1), last: Date.now() }, { merge: true });
     added.push(name);
   }
-  if (added.length) b.set(doc(C('events'), rand(10) + Date.now().toString(36)), { by: me, dev, names: added.slice(0, 20), count: added.length, at: Date.now() });
+  if (added.length) b.set(doc(C('events'), rand(10) + Date.now().toString(36)), { by: me, dev, names: added.slice(0, 20), count: added.length, at: Date.now(), ln: curName() });
   if (skipped) flash(skipped === 1 && !added.length ? 'To już jest na liście' : `Dodano ${added.length}, pominięto ${skipped} (już są na liście)`);
   else if (added.length > 1) flash(`Dodano ${added.length} produktów`);
   try { if (added.length) await b.commit(); } catch (e) { fail(); }
@@ -179,16 +227,21 @@ function endSwipe() {
 }
 addEventListener('pointerup', endSwipe); addEventListener('pointercancel', endSwipe);
 
-$('clr').onclick = () => { const l = items.filter(i => i.done); if (l.length) del(l); };
+$('clr').onclick = () => { const l = items.filter(i => i.done && inCur(i)); if (l.length) del(l); };
 $('undo').onclick = undo;
 
 /* ---------- edycja ---------- */
 function openEdit(id) {
   const it = items.find(i => i.id === id); if (!it) return;
-  editing = { id, cat: it.cat || 'other' };
+  editing = { id, cat: it.cat || 'other', lst: it.lst || 'main' };
   $('e-name').value = it.name; $('e-qty').value = it.qty || ''; $('e-note').value = it.note || '';
-  renderEditCats(); renderFav(); openOv('o-edit');
+  renderEditCats(); renderEditLists(); renderFav(); openOv('o-edit');
 }
+function renderEditLists() {
+  const all = allLists(); $('e-lwrap').hidden = all.length < 2;
+  $('e-lists').innerHTML = all.map(l => `<button data-l="${esc(l.id)}" class="${l.id === editing.lst ? 'sel' : ''}">${esc(l.name)}</button>`).join('');
+}
+$('e-lists').onclick = e => { const b = e.target.closest('[data-l]'); if (b) { editing.lst = b.dataset.l; renderEditLists(); } };
 function renderEditCats() { $('e-cats').innerHTML = CATS.map(c => `<button data-c="${c.id}" class="${c.id === editing.cat ? 'sel' : ''}">${esc(c.name)}</button>`).join(''); }
 function renderFav() { const f = hist[hkey($('e-name').value)]?.fav; $('e-fav').classList.toggle('on', !!f); $('e-fav').textContent = f ? '★ W ulubionych' : '☆ Dodaj do ulubionych'; }
 $('e-cats').onclick = e => { const b = e.target.closest('[data-c]'); if (b) { editing.cat = b.dataset.c; renderEditCats(); } };
@@ -200,7 +253,7 @@ $('e-fav').onclick = async () => {
 };
 $('e-save').onclick = async () => {
   const name = cap($('e-name').value.trim()); if (!name) return;
-  const d = { name, qty: $('e-qty').value.trim(), note: $('e-note').value.trim(), cat: editing.cat };
+  const d = { name, qty: $('e-qty').value.trim(), note: $('e-note').value.trim(), cat: editing.cat, lst: editing.lst };
   closeOv();
   try {
     await updateDoc(doc(C('items'), editing.id), d);
@@ -243,7 +296,7 @@ $('r-list').onclick = async e => {
   if (e.target.closest('[data-rdel]')) { try { await deleteDoc(doc(C('recipes'), r.id)); flash(`Usunięto przepis „${r.title}”`); } catch (err) { fail(); } }
 };
 function showPreview(title, arr, isNew) {
-  preview = { title, isNew, arr: arr.map(x => ({ ...x, on: !PANTRY.test(x.name) && !items.some(i => !i.done && hkey(i.name) === hkey(x.name)) })) };
+  preview = { title, isNew, arr: arr.map(x => ({ ...x, on: !PANTRY.test(x.name) && !items.some(i => !i.done && inCur(i) && hkey(i.name) === hkey(x.name)) })) };
   $('rp-title').textContent = title || 'Czego brakuje?';
   renderPreview(); openOv('o-rprev');
 }
@@ -276,7 +329,7 @@ $('s-name').onchange = async () => {
   try { await setDoc(doc(C('members'), dev), { name: me, at: Date.now() }, { merge: true }); flash('Zapisano imię'); } catch (e) { fail(); }
 };
 $('copy').onclick = async () => { try { await navigator.clipboard.writeText(fmt(list)); flash('Skopiowano kod'); } catch (e) { flash('Zaznacz kod i skopiuj ręcznie'); } };
-$('leave').onclick = () => { unsubs.forEach(u => u()); unsubs = []; ls.del('listId'); list = null; items = []; hist = {}; recipes = []; members = {}; $('joincode').value = ''; view('setup'); };
+$('leave').onclick = () => { unsubs.forEach(u => u()); unsubs = []; ls.del('listId'); list = null; items = []; hist = {}; recipes = []; members = {}; subs = []; $('joincode').value = ''; view('setup'); };
 
 /* ---------- powiadomienia ---------- */
 const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
@@ -312,6 +365,7 @@ $('n-btn').onclick = async () => {
 
 /* ---------- start ---------- */
 function open() {
+  cur = ls.get('cur:' + list) || 'main';
   view('list');
   unsubs.forEach(u => u()); unsubs = [];
   const timer = setTimeout(() => { $('st').textContent = 'Brak połączenia'; }, 10000);
@@ -321,6 +375,7 @@ function open() {
   }, () => { clearTimeout(timer); $('st').textContent = 'Błąd połączenia'; }));
   unsubs.push(onSnapshot(C('history'), s => { hist = Object.fromEntries(s.docs.map(d => [d.id, d.data()])); renderChips(); }));
   unsubs.push(onSnapshot(C('recipes'), s => { recipes = s.docs.map(d => ({ id: d.id, ...d.data() })); renderRec(); }));
+  unsubs.push(onSnapshot(C('sublists'), s => { subs = s.docs.map(d => ({ id: d.id, ...d.data() })); if (!allLists().some(l => l.id === cur)) setCur('main'); else render(); }));
   unsubs.push(onSnapshot(C('members'), s => { members = Object.fromEntries(s.docs.map(d => [d.id, d.data()])); render(); if (!$('v-set').hidden) renderSet(); }));
   setDoc(doc(C('members'), dev), { name: me, at: Date.now() }, { merge: true }).catch(() => {});
   renderRec();
