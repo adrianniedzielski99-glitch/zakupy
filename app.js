@@ -46,11 +46,11 @@ document.querySelectorAll('.ov').forEach(o => o.addEventListener('click', e => {
 /* ---------- lista ---------- */
 function row(it) {
   const meta = it.done ? `kupił(a): ${who(it.doneBy)}` : `${who(it.by)} · ${ago(it.at)}`;
-  return `<li class="it ${it.done ? 'done' : ''}" data-id="${esc(it.id)}">
+  return `<li class="it ${it.done ? 'done' : ''}" data-id="${esc(it.id)}"><div class="in">
   <button class="ck" data-t aria-label="${it.done ? 'Odznacz' : 'Kupione'}">${CK}</button>
   <div class="tx" data-t><div class="nm">${esc(it.name)}</div>${it.note ? `<div class="note">${esc(it.note)}</div>` : ''}<div class="meta">${esc(meta)}</div></div>
   ${it.qty ? `<span class="q">${esc(it.qty)}</span>` : ''}
-  <button class="ed" data-e aria-label="Edytuj">${PEN}</button></li>`;
+  <button class="ed" data-e aria-label="Edytuj">${PEN}</button></div></li>`;
 }
 function render() {
   const todo = items.filter(i => !i.done).sort((a, b) => catOrder(a.cat) - catOrder(b.cat) || b.at - a.at);
@@ -64,8 +64,30 @@ function render() {
   $('bh').hidden = !got.length; $('bc').textContent = `Kupione (${got.length})`;
   const ppl = Object.values(members).map(m => m.name).filter(Boolean);
   $('st').textContent = `${todo.length} do kupienia` + (ppl.length > 1 ? ' · ' + ppl.join(' i ') : '');
-  renderChips();
+  $('hint').hidden = !todo.length || !!ls.get('swiped');
+  renderChips(); renderShop();
 }
+
+/* ---------- jestem w sklepie ---------- */
+const SHOP_MS = 2 * 3600e3; // po 2 godzinach status sam wygasa
+const shopping = m => !!(m && m.shopAt && Date.now() - m.shopAt < SHOP_MS);
+function renderShop() {
+  const mine = shopping(members[dev]);
+  $('shopbtn').classList.toggle('on', mine);
+  $('shopbtn').textContent = mine ? 'Jesteś w sklepie · stuknij, gdy skończysz' : 'Jestem w sklepie';
+  const other = Object.entries(members).find(([k, m]) => k !== dev && shopping(m));
+  $('shopban').hidden = !other;
+  if (other) $('shopban').innerHTML = `${esc(other[1].name || 'Ktoś')} jest w sklepie<small>${esc(ago(other[1].shopAt))} · dopisz, czego brakuje</small>`;
+}
+$('shopbtn').onclick = async () => {
+  const on = !shopping(members[dev]), at = on ? Date.now() : 0;
+  members[dev] = { ...(members[dev] || {}), name: me, shopAt: at }; renderShop();
+  try {
+    await setDoc(doc(C('members'), dev), { name: me, shopAt: at }, { merge: true });
+    if (on) await setDoc(doc(C('events'), rand(10) + Date.now().toString(36)), { type: 'shop', by: me, dev, at });
+    flash(on ? 'Partner zobaczy, że jesteś w sklepie' : 'Zakupy zakończone');
+  } catch (e) { fail(); }
+};
 function renderChips() {
   const onList = new Set(items.filter(i => !i.done).map(i => hkey(i.name)));
   const h = Object.entries(hist).filter(([k]) => !onList.has(k));
@@ -121,11 +143,42 @@ $('f').addEventListener('submit', e => {
   $('nm').value = ''; $('qt').value = ''; $('nm').focus();
 });
 $('chips').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (b) addMany([{ name: b.dataset.s }]); });
+let noClick = false;
 for (const el of [$('todo'), $('bought')]) el.addEventListener('click', e => {
+  if (noClick) return;
   const li = e.target.closest('li'); if (!li) return; const id = li.dataset.id;
   if (e.target.closest('[data-e]')) openEdit(id);
   else if (e.target.closest('[data-t]')) toggle(id);
 });
+/* ---------- przesuwanie palcem: w prawo = kupione, w lewo = usuń ---------- */
+let sw = null;
+for (const el of [$('todo'), $('bought')]) el.addEventListener('pointerdown', e => {
+  const inn = e.target.closest('.in'); if (!inn || e.button > 0) return;
+  sw = { inn, li: inn.parentElement, x: e.clientX, y: e.clientY, dx: 0, on: false, id: e.pointerId };
+});
+addEventListener('pointermove', e => {
+  if (!sw || e.pointerId !== sw.id) return;
+  const dx = e.clientX - sw.x, dy = e.clientY - sw.y;
+  if (!sw.on) {
+    if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { sw = null; return; }
+    if (Math.abs(dx) < 12) return;
+    sw.on = true; sw.inn.classList.add('drag');
+  }
+  sw.dx = dx; sw.inn.style.transform = `translateX(${dx}px)`;
+  sw.li.classList.toggle('swr', dx > 0); sw.li.classList.toggle('swl', dx < 0);
+});
+function endSwipe() {
+  if (!sw) return; const s = sw; sw = null; if (!s.on) return;
+  s.inn.classList.remove('drag'); noClick = true; setTimeout(() => { noClick = false; }, 60);
+  const w = s.li.offsetWidth, id = s.li.dataset.id;
+  if (Math.abs(s.dx) > Math.min(110, w * 0.3)) {
+    s.inn.style.transform = `translateX(${s.dx > 0 ? w : -w}px)`;
+    ls.set('swiped', '1');
+    setTimeout(() => { if (s.dx > 0) toggle(id); else { const it = items.find(i => i.id === id); if (it) del([it]); } }, 180);
+  } else { s.inn.style.transform = ''; setTimeout(() => s.li.classList.remove('swr', 'swl'), 200); }
+}
+addEventListener('pointerup', endSwipe); addEventListener('pointercancel', endSwipe);
+
 $('clr').onclick = () => { const l = items.filter(i => i.done); if (l.length) del(l); };
 $('undo').onclick = undo;
 
