@@ -11,4 +11,4 @@ export const firebaseConfig = {
 
 // 2) Klucz do powiadomień (Ustawienia projektu → Cloud Messaging →
 //    Certyfikaty Web Push → Wygeneruj parę kluczy). Bez niego apka działa, tylko bez powiadomień.
-export const vapidKey = "WKLEJ_TUTAJ";
+export const vapidKey = "BIQSVMe37rt0dC1_OVYEzKlrJcK7aPDYml0vdYpaJ_cug1jYJHAjfAZ9Hwc2qnjPmo9p34bLhhjlAZ3GTHS3fto";
